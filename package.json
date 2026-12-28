@@ -1,0 +1,7 @@
+{
+  "name": "wardrobe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node --use-system-ca --env-file-if-exists=.env.local server.mjs", "start": "node --use-system-ca --env-file-if-exists=.env.local server.mjs" }
+}

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="A personal clothing archive.">
+  <title>wardrobe.</title>
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="./assets/manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="masthead"><h1>wardrobe<span>.</span></h1></header>
+  <main class="studio" aria-label="Interactive wardrobe">
+    <section class="rack-panel" aria-label="Garment gallery">
+      <div class="rack-categories" id="rack-categories" role="group" aria-label="Garment categories"></div>
+      <div class="viewport rack" id="rack" tabindex="0" aria-label="Garment gallery. Drag or use the arrow keys to browse.">
+        <div class="rail" aria-hidden="true"></div>
+        <div id="garments"></div>
+      </div>
+      <div class="rack-controls">
+        <button class="arrow" id="previous" type="button" aria-label="Previous garment">←</button>
+        <div id="selection" class="selection" aria-live="polite">
+          <p class="index" id="index"></p>
+          <h2 id="name"></h2>
+          <p class="details" id="details"></p>
+        </div>
+        <button class="arrow" id="next" type="button" aria-label="Next garment">→</button>
+      </div>
+      <div class="rack-actions">
+        <div class="angles" id="angles" role="group" aria-label="Garment view">
+          <button type="button" data-angle="front">Front</button>
+          <button type="button" data-angle="side">Side</button>
+          <button type="button" data-angle="back">Back</button>
+        </div>
+        <button id="reference" class="text-action" type="button"><span id="reference-label">Product photo</span> <span aria-hidden="true">↗</span></button>
+      </div>
+      <p class="sr-only" id="angle-note" aria-live="polite"></p>
+    </section>
+    <section class="styling" aria-labelledby="styling-title">
+      <div class="styling-heading">
+        <h2 id="styling-title">What to wear.</h2>
+      </div>
+      <form id="outfit-form" class="outfit-form">
+        <label>Occasion
+          <select name="occasion"><option selected>Smart casual</option><option>Everyday</option><option>Work</option><option>Weekend</option></select>
+        </label>
+        <label>Weather
+          <select name="climate"><option value="Warm" selected>Saigon · Hot &amp; humid</option><option value="Mild">Mild</option><option value="Cool">Cool / A/C</option></select>
+        </label>
+        <label class="outfit-notes">Notes
+          <input name="note" maxlength="250" placeholder="Optional notes for AI">
+        </label>
+        <button id="generate" class="solid-button" type="submit">Generate outfit <span aria-hidden="true">↗</span></button>
+      </form>
+      <div class="look">
+        <div class="look-copy">
+          <p class="look-source" id="look-source" role="status"></p>
+          <h3 id="look-title"></h3>
+          <p id="look-reason"></p>
+        </div>
+        <div id="outfit-pieces" class="outfit-pieces" aria-label="Pieces in the outfit"></div>
+      </div>
+    </section>
+  </main>
+  <dialog id="photo-dialog" aria-labelledby="photo-title">
+    <div class="photo-content">
+      <button id="close-photo" class="close-photo" type="button" aria-label="Close product photo">×</button>
+      <img id="photo" alt="">
+      <div class="photo-caption">
+        <h2 id="photo-title"></h2>
+        <p id="photo-details" class="details"></p>
+        <a id="photo-source" href="#" target="_blank" rel="noopener noreferrer">Product page ↗</a>
+      </div>
+    </div>
+  </dialog>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
