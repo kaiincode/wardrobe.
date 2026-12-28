@@ -44,23 +44,27 @@
         <h2 id="styling-title">What to wear.</h2>
       </div>
       <form id="outfit-form" class="outfit-form">
-        <label>Occasion
-          <select name="occasion"><option selected>Smart casual</option><option>Everyday</option><option>Work</option><option>Weekend</option></select>
-        </label>
-        <label>Weather
-          <select name="climate"><option value="Warm" selected>Saigon · Hot &amp; humid</option><option value="Mild">Mild</option><option value="Cool">Cool / A/C</option></select>
-        </label>
-        <label class="outfit-notes">Notes
-          <input name="note" maxlength="250" placeholder="Optional notes for AI">
-        </label>
-        <button id="generate" class="solid-button" type="submit">Generate outfit <span aria-hidden="true">↗</span></button>
+        <fieldset class="outfit-choice">
+          <legend>Occasion</legend>
+          <div class="segments">
+            <label><input type="radio" name="occasion" value="Smart casual" checked><span>Smart casual</span></label>
+            <label><input type="radio" name="occasion" value="Everyday"><span>Everyday</span></label>
+            <label><input type="radio" name="occasion" value="Work"><span>Work</span></label>
+            <label><input type="radio" name="occasion" value="Weekend"><span>Weekend</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="outfit-choice">
+          <legend>Weather</legend>
+          <div class="segments">
+            <label><input type="radio" name="climate" value="Warm" checked><span>Hot</span></label>
+            <label><input type="radio" name="climate" value="Mild"><span>Mild</span></label>
+            <label><input type="radio" name="climate" value="Cool"><span>Cool / A/C</span></label>
+          </div>
+        </fieldset>
+        <button id="generate" class="solid-button" type="submit">Generate <span aria-hidden="true">↗</span></button>
       </form>
       <div class="look">
-        <div class="look-copy">
-          <p class="look-source" id="look-source" role="status"></p>
-          <h3 id="look-title"></h3>
-          <p id="look-reason"></p>
-        </div>
+        <p class="look-status sr-only" id="look-source" role="status"></p>
         <div id="outfit-pieces" class="outfit-pieces" aria-label="Pieces in the outfit"></div>
       </div>
     </section>

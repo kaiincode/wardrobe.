@@ -4,7 +4,8 @@ import { stat } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { extname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { aiOutfit, localOutfit, preferences } from './outfits.js';
+import { Readable } from 'node:stream';
+import outfit from './api/outfit.js';
 
 const directory = fileURLToPath(new URL('.', import.meta.url));
 const publicFiles = new Set(['index.html', 'styles.css', 'app.js', 'catalog.js', 'artwork.js']);
@@ -19,9 +20,6 @@ const formats = {
   '.woff2': 'font/woff2',
 };
 const localNames = new Set(['localhost', '127.0.0.1', '[::1]']);
-const key = process.env.OPENROUTER_API_KEY?.trim();
-let active = false;
-let lastAttempt = 0;
 
 function json(response, status, value) {
   response.writeHead(status, {'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store'});
@@ -33,19 +31,6 @@ function isLocalOrigin(hostname) {
     Object.values(networkInterfaces()).flat().some(entry => entry?.address === hostname);
 }
 
-async function input(request) {
-  if (!request.headers['content-type']?.startsWith('application/json')) return null;
-  const chunks = [];
-  let bytes = 0;
-  for await (const chunk of request) {
-    bytes += chunk.length;
-    if (bytes > 2400) return null;
-    chunks.push(chunk);
-  }
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-  catch { return null; }
-}
-
 async function api(request, response, url) {
   if (url.pathname !== '/api/outfit') {
     json(response, 404, {error:'Not found.'});
@@ -55,42 +40,12 @@ async function api(request, response, url) {
     json(response, 403, {error:'Open the wardrobe using its local or Wi-Fi address.'});
     return;
   }
-  if (request.method !== 'POST' || request.headers.origin !== url.origin) {
-    json(response, 403, {error:'Use the wardrobe page to make this request.'});
-    return;
-  }
-  const payload = await input(request);
-  if (!payload) {
-    json(response, 400, {error:'Invalid request.'});
-    return;
-  }
-  const settings = preferences(payload);
-  if (!settings) {
-    json(response, 400, {error:'Pick an occasion and temperature.'});
-    return;
-  }
-  if (!key || !settings.useAI) {
-    json(response, 200, {source:'local', outfit:localOutfit(settings)});
-    return;
-  }
-  if (active || Date.now() - lastAttempt < 2200) {
-    json(response, 429, {error:'Please wait a moment before generating again.'});
-    return;
-  }
-  active = true;
-  lastAttempt = Date.now();
-  try {
-    const outfit = await aiOutfit(settings, key);
-    json(response, 200, {source:'ai', outfit});
-  } catch (error) {
-    console.warn('OpenRouter outfit request did not complete:', error.status ?? error.cause?.code ?? error.name);
-    json(response, 200, {
-      source:'local', outfit:localOutfit(settings),
-      message:'OpenRouter is unavailable. This outfit was paired locally.',
-    });
-  } finally {
-    active = false;
-  }
+  const body = ['GET', 'HEAD'].includes(request.method) ? undefined : Readable.toWeb(request);
+  const result = await outfit.fetch(new Request(url, {
+    method:request.method, headers:request.headers, body, duplex:'half',
+  }));
+  response.writeHead(result.status, Object.fromEntries(result.headers));
+  response.end(await result.text());
 }
 
 createServer(async (request, response) => {

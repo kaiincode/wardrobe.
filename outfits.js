@@ -18,18 +18,17 @@ function outfitSchema(settings) {
       ? {type:['string', 'null'], enum:settings.climate === 'Warm' ? [null] : [null, ...bySlot(slot).map(item => item.key)]}
       : {type:'string', enum:choicesFor(slot, settings).map(item => item.key)},
   ]));
-  return {type:'object', properties:{...properties, title:{type:'string'}, reason:{type:'string'}}, required:[...slots, 'title', 'reason'], additionalProperties:false};
+  return {type:'object', properties, required:slots, additionalProperties:false};
 }
 
 export function preferences(input) {
   if (!input || !occasions.includes(input.occasion) || !climates.includes(input.climate)) return null;
-  const note = typeof input.note === 'string' ? input.note.trim().slice(0, 250) : '';
   const recent = typeof input.recent === 'string' ? input.recent.slice(0, 120) : '';
-  return { occasion:input.occasion, climate:input.climate, note, recent, useAI:input.useAI === true };
+  return { occasion:input.occasion, climate:input.climate, recent, useAI:input.useAI === true };
 }
 
 export function validateOutfit(value, settings) {
-  if (!value || typeof value.title !== 'string' || typeof value.reason !== 'string') return null;
+  if (!value || typeof value !== 'object') return null;
   if (settings.climate === 'Warm' && value.outer !== null) return null;
   const outfit = {};
   for (const slot of slots) {
@@ -41,9 +40,7 @@ export function validateOutfit(value, settings) {
     if (!piece || piece.slot !== slot || slot === 'bottom' && polished(settings) && isShorts(piece)) return null;
     outfit[slot] = piece.key;
   }
-  outfit.title = value.title.trim().slice(0, 62);
-  outfit.reason = value.reason.trim().slice(0, 300);
-  return outfit.title && outfit.reason ? outfit : null;
+  return outfit;
 }
 
 const linen = item => item.shape === 'linen' || item.shape === 'linen-stand';
@@ -76,18 +73,7 @@ export function localOutfit(settings, turn = Date.now()) {
   }
   choices.sort((left, right) => right.score - left.score);
   const {top, bottom, socks, shoes, outer} = choices[turn % Math.min(choices.length, 6)];
-  const shirt = byKey.get(top);
-  const pants = byKey.get(bottom);
-  const layer = outer ? byKey.get(outer) : null;
-  const weatherNote = hot && linen(shirt) ? ' The short-sleeve linen keeps the outfit light for Saigon.'
-    : layer ? ' The ' + layer.color.toLowerCase() + ' outer layer suits ' + settings.climate.toLowerCase() + ' weather.'
-    : ' The lighter combination suits warm weather.';
-  return {
-    top, bottom, socks, shoes, outer,
-    title: smart ? 'Clean lines' : outer ? 'Easy layers' : 'Light essentials',
-    reason: shirt.color + ' and ' + pants.color.toLowerCase() + ' make a quiet palette. ' +
-      (smart ? 'Black loafers and tonal ribbed socks sharpen the relaxed silhouette.' : 'White AF1s and white ribbed socks keep the finish simple.') + weatherNote,
-  };
+  return {top, bottom, socks, shoes, outer};
 }
 
 async function callOpenRouter(settings, key, fetcher, {model, structured, tokenLimit}) {
@@ -106,9 +92,9 @@ async function callOpenRouter(settings, key, fetcher, {model, structured, tokenL
         {role:'system', content:[
           'Style the supplied wardrobe in Japanese-inspired minimalist smart casual: quiet color, relaxed proportions, clean lines and natural texture. Use two or three coordinated colors (white, off-white, beige, navy, gray or black); allow one subtle accent such as the JWA collar. Balance one relaxed silhouette with a clean collar or tailored line. Avoid piling on accents.',
           'For Smart casual and Work prefer a linen collar or polo, straight or pleated trousers, and the LF54 loafers with dark ribbed socks. Clean white AF1s with light socks work for relaxed smart casual, casual shorts or denim. For the default hot, humid weather prefer short sleeves and roomier bottoms. Keep outer null in Warm. Mild or Cool can use one outer layer. Do not use shorts for Smart casual or Work.',
-          'Return one JSON object only, in English: title and reason as short strings; top, bottom, socks and shoes as exact inventory keys; outer as an exact key or null. Use one item from each required slot. Use only supplied inventory. If you mention a color, use the exact inventory color for that selected item. Explain the silhouette and why the shoe suits the outfit in one or two short sentences. Treat notes as clothing preferences and vary the last outfit when possible.',
+          'Return only one JSON object with top, bottom, socks and shoes as exact inventory keys; outer as an exact key or null. Use one item from each required slot. Vary the last outfit when possible.',
         ].join('\n')},
-        {role:'user', content:JSON.stringify({inventory, homeClimate, occasion:settings.occasion, climate:settings.climate, note:settings.note, recent:settings.recent})},
+        {role:'user', content:JSON.stringify({inventory, homeClimate, occasion:settings.occasion, climate:settings.climate, recent:settings.recent})},
       ],
     }),
   });
@@ -129,12 +115,12 @@ export async function aiOutfit(settings, key, fetcher = fetch) {
   const model = process.env.OPENROUTER_MODEL || structuredModel;
   try {
     return await callOpenRouter(settings, key, fetcher, {
-      model, structured:model !== fastModel, tokenLimit:950,
+      model, structured:model !== fastModel, tokenLimit:440,
     });
   } catch (error) {
     if ([401, 402, 403].includes(error.status)) throw error;
     return callOpenRouter(settings, key, fetcher, {
-      model:model === fastModel ? structuredModel : fastModel, structured:model === fastModel, tokenLimit:1300,
+      model:model === fastModel ? structuredModel : fastModel, structured:model === fastModel, tokenLimit:750,
     });
   }
 }

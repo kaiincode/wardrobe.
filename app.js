@@ -262,14 +262,18 @@ async function post(path, data) {
   return result;
 }
 
-function renderOutfit({source, outfit, message}) {
+function setLookStatus(text, visible = false) {
+  const status = byId('look-source');
+  status.textContent = text;
+  status.classList.toggle('sr-only', !visible);
+}
+
+function renderOutfit({outfit, message}) {
   const pieces = byId('outfit-pieces');
   const slots = [['top','Top'], ['outer','Outer layer'], ['bottom','Bottom'], ['socks','Socks'], ['shoes','Shoes']];
   const filled = slots.filter(([key]) => outfit[key]);
   lastOutfit = [outfit.top, outfit.bottom, outfit.socks, outfit.shoes, outfit.outer].join(',');
-  byId('look-title').textContent = outfit.title;
-  byId('look-reason').textContent = outfit.reason;
-  byId('look-source').textContent = message || (source === 'ai' ? 'Styled with OpenRouter' : 'Paired from your wardrobe');
+  setLookStatus(message || 'Outfit ready.', Boolean(message));
   pieces.style.setProperty('--piece-count', filled.length);
   pieces.replaceChildren(...filled.map(([slot, label]) => {
     const index = catalog.findIndex(item => item.key === outfit[slot]);
@@ -300,16 +304,17 @@ function renderOutfit({source, outfit, message}) {
 
 async function requestOutfit(useAI) {
   generate.disabled = true;
-  const status = byId('look-source');
-  status.textContent = useAI ? 'Styling your outfit…' : 'Pairing your clothes…';
+  generate.setAttribute('aria-busy', 'true');
+  setLookStatus('Styling…', useAI);
   try {
     const options = Object.fromEntries(new FormData(outfitForm));
     const result = await post('/api/outfit', {...options, recent:lastOutfit, useAI});
     renderOutfit(result);
   } catch (error) {
-    status.textContent = error.message;
+    setLookStatus(error.message, true);
   } finally {
     generate.disabled = false;
+    generate.removeAttribute('aria-busy');
   }
 }
 

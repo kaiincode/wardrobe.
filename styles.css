@@ -81,14 +81,19 @@ button:disabled { color: #777; cursor: default; }
 .rack-actions button span { margin-left: 3px; }
 .styling { padding: 25px 0 10px; border-top: 1px solid var(--line); }
 .styling-heading h2 { font-weight: 560; font-size: clamp(34px, 5.1vw, 65px); line-height: .99; letter-spacing: -.085em; }
-.outfit-form { margin-block: 22px 14px; display: grid; grid-template-columns: minmax(112px,.70fr) minmax(101px,.65fr) minmax(160px,2.3fr) auto; gap: 10px; align-items: end; }
-.outfit-form label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; }
-.outfit-form input, .outfit-form select { border: 1px solid var(--line); border-radius: 0; background: #fff; min-height: 41px; padding: 0 9px; width: 100%; min-width: 0; color: #111; font-size: 13px; }
-.outfit-form button { font-size: 12px; }
-.look { display: grid; grid-template-columns: 1fr 2.2fr; gap: 26px; align-items: center; padding: 13px 0 3px; border-top: 1px solid var(--line); }
-.look-copy h3 { font-size: clamp(21px,3vw,37px); letter-spacing: -.066em; font-weight: 560; line-height: 1.08; }
-.look-source { color: var(--muted); font-size: 10px; margin: 0 0 6px; }
-.look-copy p:last-child { color: var(--muted); font-size: 12px; line-height: 1.65; margin-top: 8px; max-width: 37ch; }
+.outfit-form { margin-block: 22px 20px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; }
+.outfit-choice { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
+.outfit-choice legend { margin-bottom: 6px; padding: 0; color: var(--muted); font-size: 11px; }
+.segments { display: flex; flex-wrap: wrap; gap: 4px; }
+.segments input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.segments span { display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); min-height: 44px; padding-inline: clamp(6px, 2vw, 13px); font-size: 12px; cursor: pointer; }
+.segments span:hover { border-color: #171717; }
+.segments input:checked + span { border-color: #171717; font-weight: 650; }
+.segments input:focus-visible + span { outline: 2px solid #111; outline-offset: 2px; }
+.outfit-form button { min-height: 44px; padding-inline: 18px; margin-inline-start: auto; font-size: 12px; }
+.outfit-form button span { margin-inline-start: 8px; }
+.look { padding: 14px 0 3px; border-top: 1px solid var(--line); }
+.look-status { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
 .outfit-pieces { display: grid; gap: 9px; grid-template-columns: repeat(var(--piece-count, 4), minmax(0, 1fr)); }
 .look-item { min-width: 0; display: grid; align-items: start; justify-items: center; gap: 6px; padding: 5px; text-align: center; }
 .look-item:hover .look-item-name { text-decoration: underline; text-underline-offset: 3px; }
@@ -113,14 +118,11 @@ dialog::backdrop { background: #0007; }
   .rack-actions { gap: 2px 9px; }
   .rack-controls { padding-top: 12px; }
   .styling { padding-inline: 4px; }
-  .outfit-form { grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); }
-  .outfit-form button { padding-inline: 8px; }
-  .outfit-form input, .outfit-form select { min-height: 44px; font-size: 16px; }
-  .outfit-form button { min-height: 44px; }
-  .look { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .outfit-form { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .outfit-form button { justify-self: start; margin-inline-start: 0; }
+  .outfit-pieces { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
 }
 @media (max-width: 370px) {
-  .outfit-form { grid-template-columns: minmax(0, 1fr); }
   .outfit-pieces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {

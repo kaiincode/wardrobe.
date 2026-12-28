@@ -1,6 +1,6 @@
 .env
 .env.*
-.wardrobe-key
-.wardrobe-key.*
-.DS_Store
-.git
+.vercel
+.wardrobe-key*
+dist
+node_modules
