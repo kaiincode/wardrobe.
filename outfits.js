@@ -1,10 +1,9 @@
-import { catalog } from './catalog.js';
+import { catalog, fitsOccasion } from './catalog.js';
 
 const occasions = ['Work', 'Weekend'];
 const byKey = new Map(catalog.map(item => [item.key, item]));
 const coreSlots = ['top', 'bottom', 'shoes'];
 const slots = [...coreSlots, 'socks', 'outer'];
-const isShorts = item => ['shorts', 'denim-shorts'].includes(item.shape);
 export const historyLimit = 32;
 
 export function preferences(input) {
@@ -17,7 +16,12 @@ export function preferences(input) {
   const unavailable = new Set(Array.isArray(input.unavailable)
     ? input.unavailable.slice(0, catalog.length).filter(key => byKey.has(key))
     : []);
-  return {occasion:input.occasion, recent, unavailable, useAI:input.useAI === true};
+  const keep = Object.fromEntries(slots.flatMap(slot => {
+    const item = byKey.get(input.keep?.[slot]);
+    return item?.slot === slot && !unavailable.has(item.key) && fitsOccasion(item, input.occasion)
+      ? [[slot, item.key]] : [];
+  }));
+  return {occasion:input.occasion, recent, unavailable, keep, useAI:input.useAI === true};
 }
 
 function colorGroup(item) {
@@ -37,10 +41,11 @@ function harmony(top, bottom, shoes) {
   return contrast + Number(neutralShoes) * .2 + Number(relaxedPairing) * .2;
 }
 
-export function outfitCandidates({occasion, recent, unavailable}, random = Math.random) {
-  const available = catalog.filter(item => !unavailable.has(item.key));
+export function outfitCandidates({occasion, recent, unavailable, keep = {}}, random = Math.random) {
+  const available = catalog.filter(item => !unavailable.has(item.key) && fitsOccasion(item, occasion)
+    && (!keep[item.slot] || keep[item.slot] === item.key));
   const tops = available.filter(item => item.slot === 'top');
-  const bottoms = available.filter(item => item.slot === 'bottom' && (occasion !== 'Work' || !isShorts(item)));
+  const bottoms = available.filter(item => item.slot === 'bottom');
   const footwear = available.filter(item => item.slot === 'shoes');
   const socks = available.filter(item => item.slot === 'socks');
   const layers = available.filter(item => item.slot === 'outer');
@@ -61,11 +66,11 @@ export function outfitCandidates({occasion, recent, unavailable}, random = Math.
         const isSlide = shoes.shape === 'slides';
         if (!isSlide && !socks.length) continue;
 
-        const sock = isSlide ? null : [...socks].sort((a, b) => {
+        const sock = isSlide && !keep.socks ? null : [...socks].sort((a, b) => {
           const match = item => colorGroup(item) === colorGroup(shoes) ? .55 : 0;
           return count(a) - count(b) + match(b) - match(a);
         })[0];
-        const openLayer = layerDue && ['tee','polo','linen-stand','linen'].includes(top.shape);
+        const openLayer = keep.outer || layerDue && ['tee','polo','linen-stand','linen'].includes(top.shape);
         const outer = openLayer ? [...layers].sort((a, b) => count(a) - count(b))[0] : null;
         const outfit = {top:top.key, bottom:bottom.key, shoes:shoes.key, socks:sock?.key ?? null, outer:outer?.key ?? null};
         const repeat = coreSlots.filter(slot => last?.[slot] === outfit[slot]).length;

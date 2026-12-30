@@ -1,4 +1,4 @@
-import { catalog, categories } from './catalog.js';
+import { catalog, categories, fitsOccasion } from './catalog.js';
 import { canvas, garmentFrame, isIllustrated, paint } from './artwork.js';
 
 const byId = id => document.getElementById(id);
@@ -8,6 +8,7 @@ const next = byId('next');
 const dialog = byId('photo-dialog');
 const photo = byId('photo');
 const laundry = byId('laundry');
+const keepGarment = byId('keep-garment');
 const woreThis = byId('wore-this');
 const feelMotion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const angles = [...byId('angles').querySelectorAll('button')];
@@ -19,6 +20,18 @@ let presentation = 0;
 let ignoreClickBefore = 0;
 
 const storageKey = 'wardrobe.rotation.v1';
+const dayFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone:'Asia/Ho_Chi_Minh', year:'numeric', month:'2-digit', day:'2-digit', weekday:'short',
+});
+
+function wardrobeDay() {
+  const parts = Object.fromEntries(dayFormat.formatToParts(new Date()).map(({type, value}) => [type, value]));
+  return {
+    date:[parts.year, parts.month, parts.day].join('-'),
+    occasion:['Sat', 'Sun'].includes(parts.weekday) ? 'Weekend' : 'Work',
+  };
+}
+
 function readRotation() {
   try {
     return JSON.parse(localStorage.getItem(storageKey)) ?? {};
@@ -33,20 +46,58 @@ const dirty = Object.fromEntries(catalog.flatMap(item => {
   return Number.isInteger(count) && count > 0 && count <= (item.quantity ?? 1) ? [[item.key, count]] : [];
 }));
 let recent = Array.isArray(saved.recent) ? saved.recent.slice(0, 32) : [];
+const firstDay = wardrobeDay();
+const storedLook = saved.today?.date === firstDay.date ? saved.today : null;
+let date = firstDay.date;
+let occasion = ['Work', 'Weekend'].includes(storedLook?.occasion) ? storedLook.occasion : firstDay.occasion;
+let keep = {};
 let shownOutfit;
 let outfitWorn = false;
 let pendingOutfit;
 
 function saveRotation() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({laundry:dirty, recent}));
+    const today = {date, occasion, keep, outfit:shownOutfit, worn:outfitWorn};
+    localStorage.setItem(storageKey, JSON.stringify({laundry:dirty, recent, today}));
   } catch {
     // The current session can still rotate when browser storage is unavailable.
   }
 }
 
 const quantity = item => item.quantity ?? 1;
-const unavailable = () => catalog.filter(item => dirty[item.key] >= quantity(item)).map(item => item.key);
+const isClean = item => (dirty[item.key] ?? 0) < quantity(item);
+const canKeep = item => isClean(item) && fitsOccasion(item, occasion);
+const unavailable = () => catalog.filter(item => !isClean(item)).map(item => item.key);
+
+function eligiblePins(pins) {
+  return Object.fromEntries(catalog.filter(item => pins?.[item.slot] === item.key && canKeep(item))
+    .map(item => [item.slot, item.key]));
+}
+
+function syncPins() {
+  const selected = catalog[current];
+  keepGarment.disabled = !canKeep(selected);
+  keepGarment.setAttribute('aria-pressed', String(keep[selected.slot] === selected.key));
+  keepGarment.setAttribute('aria-label', 'Keep ' + selected.name + ' when shuffling');
+  for (const button of byId('outfit-pieces').querySelectorAll('[data-keep]')) {
+    const item = catalog.find(piece => piece.key === button.dataset.keep);
+    button.disabled = !canKeep(item);
+    button.setAttribute('aria-pressed', String(keep[item.slot] === item.key));
+  }
+}
+
+function toggleKeep(item) {
+  if (!canKeep(item)) return;
+  const wasKept = keep[item.slot] === item.key;
+  if (wasKept) delete keep[item.slot];
+  else keep[item.slot] = item.key;
+  saveRotation();
+  syncPins();
+  if (pendingOutfit || !wasKept && shownOutfit?.[item.slot] !== item.key) void requestOutfit(false);
+}
+
+keep = eligiblePins(storedLook?.keep);
+
 function showLaundry(item) {
   const count = dirty[item.key] ?? 0;
   laundry.setAttribute('aria-pressed', String(count > 0));
@@ -133,6 +184,7 @@ function syncControls() {
   const illustrated = isIllustrated(piece, angle);
   byId('reference-label').textContent = piece.product || piece.referencePath ? 'Product photo' : 'View illustration';
   showLaundry(piece);
+  syncPins();
   byId('details').textContent = metadata(piece) + (illustrated ? ' · Illustrated view' : '');
   byId('angle-note').textContent = angle + ' view of ' + piece.name + (illustrated ? ', rendered from product references.' : '.');
 }
@@ -306,31 +358,57 @@ function setLookStatus(text, visible = false) {
   status.classList.toggle('sr-only', !visible);
 }
 
-function renderOutfit({outfit, message}) {
+const lookSlots = [['top','Top'], ['outer','Outer layer'], ['bottom','Bottom'], ['socks','Socks'], ['shoes','Shoes']];
+
+function restoreOutfit(look) {
+  if (!look?.outfit) return null;
+  const outfit = {};
+  for (const [slot] of lookSlots) {
+    const key = look.outfit[slot];
+    if (!key && !keep[slot] && ['outer', 'socks'].includes(slot)) {
+      outfit[slot] = null;
+      continue;
+    }
+    const item = catalog.find(piece => piece.key === key && piece.slot === slot);
+    if (!item || !fitsOccasion(item, occasion) || keep[slot] && keep[slot] !== key
+      || !look.worn && !isClean(item)) return null;
+    outfit[slot] = key;
+  }
+  return outfit;
+}
+
+function renderOutfit({outfit, message, worn = false}) {
   const pieces = byId('outfit-pieces');
-  const slots = [['top','Top'], ['outer','Outer layer'], ['bottom','Bottom'], ['socks','Socks'], ['shoes','Shoes']];
   shownOutfit = outfit;
-  outfitWorn = false;
+  outfitWorn = worn;
   woreThis.hidden = !outfit;
-  woreThis.textContent = 'Wore this';
-  woreThis.disabled = false;
-  setLookStatus(message || 'Outfit ready.', Boolean(message));
+  woreThis.textContent = worn ? 'In laundry' : 'Wore this';
+  woreThis.disabled = worn;
+  setLookStatus(message || (outfit ? 'Outfit ready.' : ''), Boolean(message));
   if (!outfit) {
     pieces.replaceChildren();
     return;
   }
-  const filled = slots.filter(([key]) => outfit[key]);
-  recent = [outfit, ...recent].slice(0, 32);
-  saveRotation();
+  const filled = lookSlots.filter(([key]) => outfit[key]);
   pieces.style.setProperty('--piece-count', filled.length);
   pieces.replaceChildren(...filled.map(([slot, label]) => {
     const index = catalog.findIndex(item => item.key === outfit[slot]);
     const item = catalog[index];
-    const card = document.createElement('button');
-    card.type = 'button';
+    const card = document.createElement('div');
     card.className = 'look-item';
     card.dataset.slot = slot;
-    card.setAttribute('aria-label', 'View ' + item.name + ', ' + item.color + ' on the rail');
+    const viewItem = document.createElement('button');
+    viewItem.type = 'button';
+    viewItem.className = 'look-view';
+    viewItem.setAttribute('aria-label', 'View ' + item.name + ', ' + item.color + ' on the rail');
+    const keepItem = document.createElement('button');
+    keepItem.type = 'button';
+    keepItem.className = 'look-keep';
+    keepItem.dataset.keep = item.key;
+    keepItem.setAttribute('aria-label', 'Keep ' + item.name + ' when shuffling');
+    keepItem.title = 'Keep when shuffling';
+    keepItem.append(byId('keep-icon').content.cloneNode(true));
+    keepItem.addEventListener('click', () => toggleKeep(item));
     const view = canvas(1, 1);
     view.setAttribute('aria-hidden', 'true');
     const category = document.createElement('span');
@@ -339,15 +417,17 @@ function renderOutfit({outfit, message}) {
     const name = document.createElement('span');
     name.className = 'look-item-name';
     name.textContent = item.name;
-    card.append(view, category, name);
+    viewItem.append(view, category, name);
+    card.append(viewItem, keepItem);
     void garmentFrame(item).then(image => paint(view, image)).catch(() => {});
-    card.addEventListener('click', () => {
+    viewItem.addEventListener('click', () => {
       select(index);
       track.focus({preventScroll:true});
       track.scrollIntoView({block:'start', behavior:feelMotion ? 'smooth' : 'auto'});
     });
     return card;
   }));
+  syncPins();
 }
 
 async function requestOutfit(useAI) {
@@ -359,10 +439,17 @@ async function requestOutfit(useAI) {
   woreThis.disabled = true;
   setLookStatus('Styling…');
   try {
-    const options = Object.fromEntries(new FormData(outfitForm));
-    const result = await post('/api/outfit', {...options, recent, unavailable:unavailable(), useAI}, controller.signal);
+    const result = await post('/api/outfit', {occasion, recent, keep, unavailable:unavailable(), useAI}, controller.signal);
     if (controller.signal.aborted) return;
+    if (!result.outfit && shownOutfit) {
+      setLookStatus(result.message, true);
+      return;
+    }
+    if (result.outfit && lookSlots.some(([slot]) => result.outfit[slot] !== recent[0]?.[slot])) {
+      recent = [result.outfit, ...recent].slice(0, 32);
+    }
     renderOutfit(result);
+    saveRotation();
   } catch (error) {
     if (controller.signal.aborted) return;
     setLookStatus(error.message, true);
@@ -380,15 +467,50 @@ outfitForm.addEventListener('submit', event => {
   event.preventDefault();
   void requestOutfit(true);
 });
-outfitForm.addEventListener('change', () => void requestOutfit(false));
+function showOccasion() {
+  outfitForm.elements.occasion.value = occasion;
+}
+
+function startLook() {
+  keep = eligiblePins(keep);
+  showOccasion();
+  renderOutfit({outfit:null});
+  syncPins();
+  saveRotation();
+  void requestOutfit(false);
+}
+
+outfitForm.addEventListener('change', () => {
+  occasion = outfitForm.elements.occasion.value;
+  startLook();
+});
+
+function refreshDay() {
+  const day = wardrobeDay();
+  if (date === day.date) return;
+  ({date, occasion} = day);
+  keep = {};
+  startLook();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshDay();
+});
+window.addEventListener('pageshow', refreshDay);
+
+keepGarment.addEventListener('click', () => toggleKeep(catalog[current]));
 
 laundry.addEventListener('click', () => {
   const item = catalog[current];
   if (dirty[item.key]) delete dirty[item.key];
   else dirty[item.key] = 1;
+  keep = eligiblePins(keep);
   showLaundry(item);
+  syncPins();
+  const invalidated = !outfitWorn && !isClean(item) && shownOutfit?.[item.slot] === item.key;
+  if (invalidated) renderOutfit({outfit:null});
   saveRotation();
-  if (pendingOutfit || Object.values(shownOutfit ?? {}).includes(item.key) || !shownOutfit) {
+  if (pendingOutfit || !shownOutfit) {
     void requestOutfit(false);
   }
 });
@@ -401,14 +523,19 @@ woreThis.addEventListener('click', () => {
     const item = catalog.find(piece => piece.key === key);
     dirty[key] = Math.min(quantity(item), (dirty[key] ?? 0) + 1);
   }
+  keep = eligiblePins(keep);
   saveRotation();
   showLaundry(catalog[current]);
+  syncPins();
   woreThis.textContent = 'In laundry';
   woreThis.disabled = true;
   setLookStatus('Worn pieces moved to laundry.');
 });
 
 select(current);
+showOccasion();
+const restored = restoreOutfit(storedLook);
+if (restored) renderOutfit({outfit:restored, worn:storedLook.worn === true});
+else void requestOutfit(false);
 const loadOrder = catalog.map((item, index) => index).sort((a, b) => Math.abs(a - current) - Math.abs(b - current));
 loadOrder.filter(index => index !== current).forEach(index => void display(index, 'front'));
-void requestOutfit(false);

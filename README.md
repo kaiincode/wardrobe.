@@ -12,6 +12,8 @@ Browse the horizontal image gallery by dragging, swiping, or using the arrow key
 
 Work outfits suit a casual tech office in Saigon and exclude shorts. Weekend outfits draw from the full wardrobe. The shuffle prioritizes changing the top, bottom and shoes, then favors pieces shown less often and balances color and silhouette. Socks are optional with slides, and light layers appear occasionally.
 
+Today's outfit opens above the rail and is saved for the day in the current browser. Saigon time determines the daily default: Work on weekdays and Weekend on Saturdays and Sundays. The lock on each outfit piece and **Keep** on the rail hold a piece through shuffles until it is unpinned, unavailable, or a new day begins.
+
 Use **Wore this** to send the outfit's clothes and socks to laundry. Use **In laundry** on an individual item to mark it or return it to rotation. Duplicate sock colors remain available while a clean pair is left. Recent outfits and laundry counts are saved in the current browser.
 
 Configure `OPENROUTER_API_KEY` on the server in the environment or ignored `.env.local` file. The app uses [Nemotron 3.5 Lightning](https://openrouter.ai/nvidia/nemotron-3.5-lightning:free) to choose among shortlisted looks, using the occasion and product names and colors. Set `OPENROUTER_MODEL` to override the model. The app uses its highest ranked look if the key is missing or the provider is unavailable. The key stays server-side.

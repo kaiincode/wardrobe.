@@ -26,6 +26,10 @@ export const categories = [
   {slot:'shoes', label:'Shoes'},
 ];
 
+export function fitsOccasion(item, occasion) {
+  return occasion !== 'Work' || !['shorts', 'denim-shorts'].includes(item.shape);
+}
+
 export const catalog = [
   garment('Cotton Canvas Jacket', '488828', '488828', '68 Blue', 'M', 'jacket', 0x4f4f4f),
   garment('DRY-EX UV Protection Full-Zip Hoodie', '487511', '465203', '01 Off White', 'L', 'hoodie', 0xd8d8d8, vn, '01'),
