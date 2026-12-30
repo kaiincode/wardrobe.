@@ -56,5 +56,5 @@ export const catalog = [
   garment('SUPIMA COTTON Wide Ribbed Socks', '457288', '457288', '00 White', null, 'socks', 0xececec, asia, '00', 1),
   {key:'nike-af1-white', name:"Air Force 1 ’07", brand:'NIKE', color:'White', code:'CW2288-111', slot:'shoes', shape:'sneakers', product:'https://www.nike.com/gb/t/air-force-1-07-mens-shoes-n8juM1H2/CW2288-111'},
   {key:'be-classy-lf54', name:'The B Loafer', brand:'BE CLASSY', color:'Black', code:'LF54', slot:'shoes', shape:'loafers', product:'https://beclassy.vn/lf54'},
-  {key:'yassia-spaceship', name:'Spaceship Slides', brand:'YASSIA', color:'Black', slot:'shoes', shape:'slides', product:'https://feet.vn/products/dep-duc-yassia-spaceship', referencePath:'./assets/reference/yassia-spaceship.png'},
+  {key:'yassia-spaceship', name:'Unisex Slides', brand:'YASSIA', color:'Black', slot:'shoes', shape:'slides', referencePath:'./assets/reference/yassia-spaceship.png'},
 ];
