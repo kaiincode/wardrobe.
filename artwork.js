@@ -8,7 +8,7 @@ const order = [
 const officialBack = new Set(['482864-09', '486294-00', '488684-69', '488828-68']);
 const linenViews = ['457438-00', '486294-32', '486294-69'];
 const galleryOrder = [
-  'jwa-polo-white-green', 'basic-shirt-black', 'basic-shirt-blue',
+  null, 'basic-shirt-black', 'basic-shirt-blue',
   'basic-trousers-taupe', 'basic-short-black', 'basic-short-blue',
   'basic-short-denim', 'basic-polo-denim', 'basic-polo-blue',
 ];
@@ -26,6 +26,7 @@ const illustratedColor = {
 // The lightest packshots have almost the same luminance as their backdrops.
 // Trace those silhouettes in the source photo coordinates to retain the fabric.
 const contours = {
+  'jwa-polo-485564': [600, 800, 'M265 170 Q291 174 332 169 Q338 178 349 185 Q366 192 393 209 Q411 220 427 247 Q444 276 476 360 Q439 371 408 394 L404 390 Q400 426 403 475 L407 569 Q399 566 382 565 Q344 568 308 565 Q251 563 186 570 L189 477 Q192 429 195 399 L193 389 Q190 395 185 402 Q145 378 119 364 L149 298 Q165 267 172 251 Q186 225 209 209 L247 186 Q257 178 265 170 Z'],
   '482296-00': [520, 520, 'M211 57 Q258 75 307 58 L327 69 L374 101 Q394 118 402 135 L455 219 L386 263 L371 248 L372 465 Q369 471 346 468 L147 465 L147 259 L129 270 L65 224 Q90 177 116 143 Q141 107 158 94 Z'],
   '486294-00': [520, 520, 'M228 72 L290 73 Q311 85 323 94 L368 114 Q400 135 417 165 L460 238 Q459 247 447 251 L400 292 Q391 293 374 277 L385 450 Q350 453 314 446 Q285 447 260 448 Q230 444 204 449 L142 444 Q141 434 144 406 L149 278 L134 289 L64 241 L99 182 Q122 147 143 131 Q164 112 206 94 Z'],
   '484875-01': [520, 693, 'M182 67 Q186 64 205 65 L332 65 Q339 70 340 103 Q343 125 353 150 Q370 207 376 304 Q387 410 386 479 L376 627 Q351 637 276 631 L274 486 Q269 366 261 253 Q257 351 248 445 Q241 536 247 628 Q249 637 149 633 Q138 543 139 448 Q138 376 144 294 Q152 202 168 147 Q176 116 182 67 Z'],
@@ -221,6 +222,7 @@ function atlasCrop(image, key) {
 }
 
 export function isIllustrated(item, angle) {
+  if (item.code === '485564') return angle !== 'front';
   if (item.key === '470542-68') return true;
   if (item.key === 'yassia-spaceship') return angle !== 'side';
   if (item.slot === 'shoes') return angle === 'front' || item.key === 'be-classy-lf54' && angle === 'back';
@@ -230,6 +232,16 @@ export function isIllustrated(item, angle) {
 }
 
 async function loadFrame(item, angle) {
+  if (item.code === '485564') {
+    if (angle === 'front') {
+      const image = await load(item.referencePath);
+      return extract(image, completeCrop(image), undefined, contours['jwa-polo-485564']);
+    }
+    const image = await load('./assets/flat/jwa-polo-485564-views.png');
+    const width = Math.floor(image.naturalWidth / 2);
+    const x = angle === 'back' ? width : 0;
+    return extract(image, {x, y:0, width, height:image.naturalHeight});
+  }
   if (item.key === 'yassia-spaceship' && angle === 'side') {
     const image = await load(item.referencePath);
     return extract(image, completeCrop(image));

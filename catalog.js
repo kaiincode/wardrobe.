@@ -42,7 +42,12 @@ export const catalog = [
   garment('Cotton Linen Open Collar Short Sleeve Shirt', '486294', '477181', '32 Beige', null, 'linen', 0xd8cdbb, asia),
   garment('Cotton Linen Open Collar Short Sleeve Shirt', '486294', '477181', '69 Navy', null, 'linen', 0x303946, asia),
   garment('Dry Pique Polo Shirt', '482304', '482304', '09 Black', 'M', 'polo', 0x303030),
-  illustrated('jwa-polo-white-green', 'JWA DRY Pique Polo', 'White · Green collar trim', 'top', 'polo', 'UNIQLO × JW ANDERSON'),
+  {
+    key:'jwa-polo-white-green', name:'JWA Dry Pique Polo Shirt', brand:'UNIQLO × JW ANDERSON',
+    color:'White · Blue trim', code:'485564', slot:'top', shape:'polo', quantity:1,
+    product:'https://www.uniqlo.com/vn/vi/products/E485564-000/00?colorDisplayCode=00',
+    referencePath:'./assets/reference/jwa-polo-485564-00.jpg',
+  },
   illustrated('basic-polo-denim', 'Basic Denim Collar Polo', 'Black · Indigo denim collar', 'top', 'polo'),
   illustrated('basic-polo-blue', 'Basic Polo', 'Blue', 'top', 'polo'),
   garment('Crew Neck T-Shirt', '482296', '422992', '00 White', 'L', 'tee', 0xe5e5e5),

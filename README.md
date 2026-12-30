@@ -8,7 +8,7 @@ npm run dev
 
 Open http://localhost:4173. On the same Wi-Fi, a phone can open the computer's local IPv4 address using port 4173. Set `PORT` to use another port.
 
-Browse the horizontal image gallery by dragging, swiping, or using the arrow keys. Official packshots retain their color. Illustrated angles are labeled. The nine pieces added by description use three ImageGen views, including the white JWA polo with green collar trim. Brandless pieces use Basic product names. Product references are linked where available.
+Browse the horizontal image gallery by dragging, swiping, or using the arrow keys. Official packshots retain their color. Illustrated angles are labeled. The white JWA polo (485564) has blue collar and cuff trim and uses the official UNIQLO front photo, with illustrated side and rear views. Brandless pieces use Basic product names. Product references are linked where available.
 
 Work outfits suit a casual tech office in Saigon and exclude shorts. Weekend outfits draw from the full wardrobe. The shuffle prioritizes changing the top, bottom and shoes, then favors pieces shown less often and balances color and silhouette. Socks are optional with slides, and light layers appear occasionally.
 
