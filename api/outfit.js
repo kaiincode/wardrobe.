@@ -1,4 +1,4 @@
-import { aiOutfit, localOutfit, preferences } from '../outfits.js';
+import { aiOutfit, outfitCandidates, preferences } from '../outfits.js';
 
 let active = false;
 let lastAttempt = 0;
@@ -13,7 +13,7 @@ async function input(request) {
   let bytes = 0;
   for await (const chunk of request.body) {
     bytes += chunk.length;
-    if (bytes > 2400) return null;
+    if (bytes > 8192) return null;
     chunks.push(chunk);
   }
   try {
@@ -30,22 +30,21 @@ export default {
       return json(403, {error:'Use the wardrobe page to make this request.'});
     }
     const settings = preferences(await input(request));
-    if (!settings) return json(400, {error:'Pick an occasion and temperature.'});
-    const key = process.env.OPENROUTER_API_KEY?.trim();
-    if (!key || !settings.useAI) return json(200, {source:'local', outfit:localOutfit(settings)});
-    if (active || Date.now() - lastAttempt < 2200) {
-      return json(429, {error:'Please wait a moment before generating again.'});
+    if (!settings) return json(400, {error:'Pick Work or Weekend.'});
+    const candidates = outfitCandidates(settings);
+    if (!candidates.length) {
+      return json(200, {outfit:null, message:'No complete outfit is available. Return clean pieces to the rotation.'});
     }
+    const fallback = {source:'local', outfit:candidates[0]};
+    const key = process.env.OPENROUTER_API_KEY?.trim();
+    if (!key || !settings.useAI || candidates.length === 1 || active || Date.now() - lastAttempt < 1000) return json(200, fallback);
     active = true;
     lastAttempt = Date.now();
     try {
-      return json(200, {source:'ai', outfit:await aiOutfit(settings, key)});
+      return json(200, {source:'ai', outfit:await aiOutfit(candidates, settings.occasion, key)});
     } catch (error) {
       console.warn('OpenRouter outfit request did not complete:', error.status ?? error.cause?.code ?? error.name);
-      return json(200, {
-        source:'local', outfit:localOutfit(settings),
-        message:'OpenRouter is unavailable. This outfit was paired locally.',
-      });
+      return json(200, fallback);
     } finally {
       active = false;
     }

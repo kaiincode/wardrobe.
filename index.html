@@ -36,36 +36,32 @@
           <button type="button" data-angle="back">Back</button>
         </div>
         <button id="reference" class="text-action" type="button"><span id="reference-label">Product photo</span> <span aria-hidden="true">↗</span></button>
+        <button id="laundry" class="text-action laundry-toggle" type="button" aria-pressed="false">In laundry</button>
       </div>
       <p class="sr-only" id="angle-note" aria-live="polite"></p>
     </section>
     <section class="styling" aria-labelledby="styling-title">
       <div class="styling-heading">
         <h2 id="styling-title">What to wear.</h2>
+        <form id="outfit-form" class="outfit-form">
+          <fieldset class="outfit-choice">
+            <legend class="sr-only">Occasion</legend>
+            <div class="segments">
+              <label><input type="radio" name="occasion" value="Work" checked><span>Work</span></label>
+              <label><input type="radio" name="occasion" value="Weekend"><span>Weekend</span></label>
+            </div>
+          </fieldset>
+          <button id="generate" class="solid-button" type="submit" aria-label="Shuffle outfit" title="Shuffle outfit">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6h2c5 0 8 12 13 12h3m-4-4 4 4-4 4M3 18h2c5 0 8-12 13-12h3m-4-4 4 4-4 4"/>
+            </svg>
+          </button>
+        </form>
       </div>
-      <form id="outfit-form" class="outfit-form">
-        <fieldset class="outfit-choice">
-          <legend>Occasion</legend>
-          <div class="segments">
-            <label><input type="radio" name="occasion" value="Smart casual" checked><span>Smart casual</span></label>
-            <label><input type="radio" name="occasion" value="Everyday"><span>Everyday</span></label>
-            <label><input type="radio" name="occasion" value="Work"><span>Work</span></label>
-            <label><input type="radio" name="occasion" value="Weekend"><span>Weekend</span></label>
-          </div>
-        </fieldset>
-        <fieldset class="outfit-choice">
-          <legend>Weather</legend>
-          <div class="segments">
-            <label><input type="radio" name="climate" value="Warm" checked><span>Hot</span></label>
-            <label><input type="radio" name="climate" value="Mild"><span>Mild</span></label>
-            <label><input type="radio" name="climate" value="Cool"><span>Cool / A/C</span></label>
-          </div>
-        </fieldset>
-        <button id="generate" class="solid-button" type="submit">Generate <span aria-hidden="true">↗</span></button>
-      </form>
       <div class="look">
         <p class="look-status sr-only" id="look-source" role="status"></p>
         <div id="outfit-pieces" class="outfit-pieces" aria-label="Pieces in the outfit"></div>
+        <button id="wore-this" class="text-action wore-this" type="button" hidden>Wore this</button>
       </div>
     </section>
   </main>

@@ -7,6 +7,8 @@ const previous = byId('previous');
 const next = byId('next');
 const dialog = byId('photo-dialog');
 const photo = byId('photo');
+const laundry = byId('laundry');
+const woreThis = byId('wore-this');
 const feelMotion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const angles = [...byId('angles').querySelectorAll('button')];
 let current = catalog.findIndex(item => item.key === 'jwa-polo-white-green');
@@ -15,6 +17,41 @@ let width = track.clientWidth;
 let drag;
 let presentation = 0;
 let ignoreClickBefore = 0;
+
+const storageKey = 'wardrobe.rotation.v1';
+function readRotation() {
+  try {
+    return JSON.parse(localStorage.getItem(storageKey)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+const saved = readRotation();
+const dirty = Object.fromEntries(catalog.flatMap(item => {
+  const count = saved.laundry?.[item.key];
+  return Number.isInteger(count) && count > 0 && count <= (item.quantity ?? 1) ? [[item.key, count]] : [];
+}));
+let recent = Array.isArray(saved.recent) ? saved.recent.slice(0, 32) : [];
+let shownOutfit;
+let outfitWorn = false;
+let pendingOutfit;
+
+function saveRotation() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({laundry:dirty, recent}));
+  } catch {
+    // The current session can still rotate when browser storage is unavailable.
+  }
+}
+
+const quantity = item => item.quantity ?? 1;
+const unavailable = () => catalog.filter(item => dirty[item.key] >= quantity(item)).map(item => item.key);
+function showLaundry(item) {
+  const count = dirty[item.key] ?? 0;
+  laundry.setAttribute('aria-pressed', String(count > 0));
+  laundry.textContent = count && quantity(item) > 1 ? `In laundry (${count}/${quantity(item)})` : 'In laundry';
+}
 
 const limit = (value, low, high) => Math.min(high, Math.max(low, value));
 const metadata = item => [item.brand, item.color, item.size, item.slot === 'socks' ? item.quantity + (item.quantity === 1 ? ' pair' : ' pairs') : item.code]
@@ -94,7 +131,8 @@ function syncControls() {
   angles.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.angle === angle)));
   categoryButtons.forEach(({slot, button}) => button.setAttribute('aria-pressed', String(slot === piece.slot)));
   const illustrated = isIllustrated(piece, angle);
-  byId('reference-label').textContent = piece.product ? 'Product photo' : 'View illustration';
+  byId('reference-label').textContent = piece.product || piece.referencePath ? 'Product photo' : 'View illustration';
+  showLaundry(piece);
   byId('details').textContent = metadata(piece) + (illustrated ? ' · Illustrated view' : '');
   byId('angle-note').textContent = angle + ' view of ' + piece.name + (illustrated ? ', rendered from product references.' : '.');
 }
@@ -226,7 +264,7 @@ byId('reference').addEventListener('click', async () => {
   const piece = catalog[current];
   const activeAngle = angle;
   const source = byId('photo-source');
-  if (!piece.product) {
+  if (!piece.product && !piece.referencePath) {
     try {
       const frame = await garmentFrame(piece, activeAngle);
       photo.src = frame.toDataURL('image/png');
@@ -235,12 +273,12 @@ byId('reference').addEventListener('click', async () => {
       return;
     }
   } else {
-    photo.alt = piece.name + ' official product photo';
-    photo.src = './assets/reference/' + piece.key + '.jpg';
-    source.href = piece.product;
+    photo.alt = piece.name + ' product photo';
+    photo.src = piece.referencePath || './assets/reference/' + piece.key + '.jpg';
+    if (piece.product) source.href = piece.product;
   }
   byId('photo-title').textContent = piece.name;
-  byId('photo-details').textContent = metadata(piece) + (piece.product ? '' : ' · Illustrated view');
+  byId('photo-details').textContent = metadata(piece) + (piece.product || piece.referencePath ? '' : ' · Illustrated view');
   source.hidden = !piece.product;
   dialog.showModal();
 });
@@ -249,13 +287,13 @@ dialog.addEventListener('click', event => { if (event.target === dialog) dialog.
 
 const outfitForm = byId('outfit-form');
 const generate = byId('generate');
-let lastOutfit = '';
 
-async function post(path, data) {
+async function post(path, data, signal) {
   const response = await fetch(path, {
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify(data),
+    signal,
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Request failed.');
@@ -271,9 +309,19 @@ function setLookStatus(text, visible = false) {
 function renderOutfit({outfit, message}) {
   const pieces = byId('outfit-pieces');
   const slots = [['top','Top'], ['outer','Outer layer'], ['bottom','Bottom'], ['socks','Socks'], ['shoes','Shoes']];
-  const filled = slots.filter(([key]) => outfit[key]);
-  lastOutfit = [outfit.top, outfit.bottom, outfit.socks, outfit.shoes, outfit.outer].join(',');
+  shownOutfit = outfit;
+  outfitWorn = false;
+  woreThis.hidden = !outfit;
+  woreThis.textContent = 'Wore this';
+  woreThis.disabled = false;
   setLookStatus(message || 'Outfit ready.', Boolean(message));
+  if (!outfit) {
+    pieces.replaceChildren();
+    return;
+  }
+  const filled = slots.filter(([key]) => outfit[key]);
+  recent = [outfit, ...recent].slice(0, 32);
+  saveRotation();
   pieces.style.setProperty('--piece-count', filled.length);
   pieces.replaceChildren(...filled.map(([slot, label]) => {
     const index = catalog.findIndex(item => item.key === outfit[slot]);
@@ -303,24 +351,61 @@ function renderOutfit({outfit, message}) {
 }
 
 async function requestOutfit(useAI) {
+  pendingOutfit?.abort();
+  const controller = new AbortController();
+  pendingOutfit = controller;
   generate.disabled = true;
   generate.setAttribute('aria-busy', 'true');
-  setLookStatus('Styling…', useAI);
+  woreThis.disabled = true;
+  setLookStatus('Styling…');
   try {
     const options = Object.fromEntries(new FormData(outfitForm));
-    const result = await post('/api/outfit', {...options, recent:lastOutfit, useAI});
+    const result = await post('/api/outfit', {...options, recent, unavailable:unavailable(), useAI}, controller.signal);
+    if (controller.signal.aborted) return;
     renderOutfit(result);
   } catch (error) {
+    if (controller.signal.aborted) return;
     setLookStatus(error.message, true);
   } finally {
-    generate.disabled = false;
-    generate.removeAttribute('aria-busy');
+    if (pendingOutfit === controller) {
+      pendingOutfit = null;
+      generate.disabled = false;
+      generate.removeAttribute('aria-busy');
+      woreThis.disabled = outfitWorn;
+    }
   }
 }
 
 outfitForm.addEventListener('submit', event => {
   event.preventDefault();
   void requestOutfit(true);
+});
+outfitForm.addEventListener('change', () => void requestOutfit(false));
+
+laundry.addEventListener('click', () => {
+  const item = catalog[current];
+  if (dirty[item.key]) delete dirty[item.key];
+  else dirty[item.key] = 1;
+  showLaundry(item);
+  saveRotation();
+  if (pendingOutfit || Object.values(shownOutfit ?? {}).includes(item.key) || !shownOutfit) {
+    void requestOutfit(false);
+  }
+});
+
+woreThis.addEventListener('click', () => {
+  if (!shownOutfit || outfitWorn) return;
+  outfitWorn = true;
+  for (const [slot, key] of Object.entries(shownOutfit)) {
+    if (!key || slot === 'shoes') continue;
+    const item = catalog.find(piece => piece.key === key);
+    dirty[key] = Math.min(quantity(item), (dirty[key] ?? 0) + 1);
+  }
+  saveRotation();
+  showLaundry(catalog[current]);
+  woreThis.textContent = 'In laundry';
+  woreThis.disabled = true;
+  setLookStatus('Worn pieces moved to laundry.');
 });
 
 select(current);

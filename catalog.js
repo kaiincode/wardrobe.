@@ -44,6 +44,7 @@ export const catalog = [
   garment('Crew Neck T-Shirt', '482296', '422992', '00 White', 'L', 'tee', 0xe5e5e5),
   garment('Straight Jeans', '488684', '488684', '69 Navy', '29 in', 'jeans', 0x3a3a3a),
   garment('Wide Straight Jeans', '482864', '470542', '09 Black', '29 in', 'wide-jeans', 0x282828, vn, '01'),
+  garment('Wide Straight Jeans', '470542', '470542', '68 Blue', null, 'wide-jeans', 0x2a3b52, vn, '01'),
   garment('Barrel Leg Pants', '484875', '484875', '01 Off White', 'M', 'barrel', 0xd1d1d1),
   garment('Pleated Wide Tapered Pants', '484662', '484662', '09 Black', 'L', 'pleat', 0x2c2c2c),
   illustrated('basic-trousers-taupe', 'Basic Tailored Trousers', 'Beige Brown', 'bottom', 'trousers'),
@@ -55,4 +56,5 @@ export const catalog = [
   garment('SUPIMA COTTON Wide Ribbed Socks', '457288', '457288', '00 White', null, 'socks', 0xececec, asia, '00', 1),
   {key:'nike-af1-white', name:"Air Force 1 ’07", brand:'NIKE', color:'White', code:'CW2288-111', slot:'shoes', shape:'sneakers', product:'https://www.nike.com/gb/t/air-force-1-07-mens-shoes-n8juM1H2/CW2288-111'},
   {key:'be-classy-lf54', name:'The B Loafer', brand:'BE CLASSY', color:'Black', code:'LF54', slot:'shoes', shape:'loafers', product:'https://beclassy.vn/lf54'},
+  {key:'yassia-spaceship', name:'Spaceship Slides', brand:'YASSIA', color:'Black', slot:'shoes', shape:'slides', product:'https://feet.vn/products/dep-duc-yassia-spaceship', referencePath:'./assets/reference/yassia-spaceship.png'},
 ];

@@ -1,126 +1,117 @@
 import { catalog } from './catalog.js';
 
-export const occasions = ['Smart casual', 'Everyday', 'Work', 'Weekend'];
-export const climates = ['Warm', 'Mild', 'Cool'];
-const homeClimate = 'Ho Chi Minh City (Saigon), Vietnam. The usual outfit is for hot, humid weather.';
+const occasions = ['Work', 'Weekend'];
 const byKey = new Map(catalog.map(item => [item.key, item]));
-const bySlot = slot => catalog.filter(item => item.slot === slot);
-const slots = ['top', 'bottom', 'socks', 'shoes', 'outer'];
-const fastModel = 'nvidia/nemotron-3.5-lightning:free';
-const structuredModel = 'nvidia/nemotron-3.5-super-vl:free';
-const isShorts = item => item.shape === 'shorts' || item.shape === 'denim-shorts';
-const polished = settings => settings.occasion === 'Smart casual' || settings.occasion === 'Work';
-const choicesFor = (slot, settings) => bySlot(slot).filter(item => slot !== 'bottom' || !polished(settings) || !isShorts(item));
-
-function outfitSchema(settings) {
-  const properties = Object.fromEntries(slots.map(slot => [
-    slot, slot === 'outer'
-      ? {type:['string', 'null'], enum:settings.climate === 'Warm' ? [null] : [null, ...bySlot(slot).map(item => item.key)]}
-      : {type:'string', enum:choicesFor(slot, settings).map(item => item.key)},
-  ]));
-  return {type:'object', properties, required:slots, additionalProperties:false};
-}
+const coreSlots = ['top', 'bottom', 'shoes'];
+const slots = [...coreSlots, 'socks', 'outer'];
+const isShorts = item => ['shorts', 'denim-shorts'].includes(item.shape);
+export const historyLimit = 32;
 
 export function preferences(input) {
-  if (!input || !occasions.includes(input.occasion) || !climates.includes(input.climate)) return null;
-  const recent = typeof input.recent === 'string' ? input.recent.slice(0, 120) : '';
-  return { occasion:input.occasion, climate:input.climate, recent, useAI:input.useAI === true };
+  if (!input || !occasions.includes(input.occasion)) return null;
+  const recent = Array.isArray(input.recent) ? input.recent.slice(0, historyLimit)
+    .filter(outfit => outfit && typeof outfit === 'object')
+    .map(outfit => Object.fromEntries(slots.map(slot => [
+      slot, byKey.get(outfit[slot])?.slot === slot ? outfit[slot] : null,
+    ]))) : [];
+  const unavailable = new Set(Array.isArray(input.unavailable)
+    ? input.unavailable.slice(0, catalog.length).filter(key => byKey.has(key))
+    : []);
+  return {occasion:input.occasion, recent, unavailable, useAI:input.useAI === true};
 }
 
-export function validateOutfit(value, settings) {
-  if (!value || typeof value !== 'object') return null;
-  if (settings.climate === 'Warm' && value.outer !== null) return null;
-  const outfit = {};
-  for (const slot of slots) {
-    if (slot === 'outer' && value.outer === null) {
-      outfit.outer = null;
-      continue;
-    }
-    const piece = byKey.get(value[slot]);
-    if (!piece || piece.slot !== slot || slot === 'bottom' && polished(settings) && isShorts(piece)) return null;
-    outfit[slot] = piece.key;
-  }
-  return outfit;
+function colorGroup(item) {
+  if (/^(white|off white|beige)/i.test(item.color)) return 'light';
+  if (/black|dark gray/i.test(item.color)) return 'dark';
+  return 'blue';
 }
 
-const linen = item => item.shape === 'linen' || item.shape === 'linen-stand';
-const workTops = bySlot('top').filter(item => item.shape !== 'tee');
-const weekendTops = bySlot('top').filter(item => item.shape !== 'shirt');
-const trousers = new Set(['484875-01', '484662-09', 'basic-trousers-taupe']);
-export function localOutfit(settings, turn = Date.now()) {
-  const smart = polished(settings);
-  const weekend = settings.occasion === 'Weekend';
-  const hot = settings.climate === 'Warm';
-  const tops = smart ? workTops : weekend ? weekendTops : bySlot('top');
-  const bottoms = choicesFor('bottom', settings);
-  const choices = [];
-  for (const shirt of tops) {
-    const top = shirt.key;
-    for (const pants of bottoms) {
-      const bottom = pants.key;
-      const lightBottom = ['Off White', 'Beige Brown'].includes(pants.color);
-      const lightTop = ['White', 'Beige'].includes(shirt.color);
-      const shoes = smart ? 'be-classy-lf54' : 'nike-af1-white';
-      const socks = smart ? (lightBottom ? '457288-08' : '457288-09') : '457288-00';
-      const outer = hot ? null : smart || settings.climate === 'Cool' && lightBottom
-        ? '488828-68' : '487511-01';
-      const score = Number(lightTop !== lightBottom) + Number(smart && trousers.has(bottom)) * 5
-        + Number(weekend && !trousers.has(bottom)) + Number(hot && linen(shirt)) * 6
-        + Number(hot && lightBottom) * 2 + Number(hot && isShorts(pants)) * 2;
-      const signature = [top, bottom, socks, shoes, outer].join(',');
-      if (signature !== settings.recent) choices.push({top, bottom, socks, shoes, outer, score});
+function harmony(top, bottom, shoes) {
+  const upper = colorGroup(top);
+  const lower = colorGroup(bottom);
+  const contrast = upper !== lower ? .5 : 0;
+  const neutralShoes = colorGroup(shoes) === 'dark' && lower === 'dark'
+    || colorGroup(shoes) === 'light' && (upper === 'light' || lower === 'light');
+  const relaxedPairing = ['wide-jeans', 'barrel', 'pleat'].includes(bottom.shape)
+    && ['shirt', 'linen-stand', 'linen', 'polo'].includes(top.shape);
+  return contrast + Number(neutralShoes) * .2 + Number(relaxedPairing) * .2;
+}
+
+export function outfitCandidates({occasion, recent, unavailable}, random = Math.random) {
+  const available = catalog.filter(item => !unavailable.has(item.key));
+  const tops = available.filter(item => item.slot === 'top');
+  const bottoms = available.filter(item => item.slot === 'bottom' && (occasion !== 'Work' || !isShorts(item)));
+  const footwear = available.filter(item => item.slot === 'shoes');
+  const socks = available.filter(item => item.slot === 'socks');
+  const layers = available.filter(item => item.slot === 'outer');
+  const last = recent[0];
+  const layerDue = recent.length >= 3 && recent.slice(0, 4).every(outfit => !outfit.outer);
+  const usage = new Map();
+  for (const outfit of recent) {
+    for (const slot of slots) {
+      const key = outfit[slot];
+      if (key) usage.set(key, (usage.get(key) ?? 0) + 1);
     }
   }
-  choices.sort((left, right) => right.score - left.score);
-  const {top, bottom, socks, shoes, outer} = choices[turn % Math.min(choices.length, 6)];
-  return {top, bottom, socks, shoes, outer};
+  const count = item => usage.get(item.key) ?? 0;
+  const candidates = [];
+  for (const top of tops) {
+    for (const bottom of bottoms) {
+      for (const shoes of footwear) {
+        const isSlide = shoes.shape === 'slides';
+        if (!isSlide && !socks.length) continue;
+
+        const sock = isSlide ? null : [...socks].sort((a, b) => {
+          const match = item => colorGroup(item) === colorGroup(shoes) ? .55 : 0;
+          return count(a) - count(b) + match(b) - match(a);
+        })[0];
+        const openLayer = layerDue && ['tee','polo','linen-stand','linen'].includes(top.shape);
+        const outer = openLayer ? [...layers].sort((a, b) => count(a) - count(b))[0] : null;
+        const outfit = {top:top.key, bottom:bottom.key, shoes:shoes.key, socks:sock?.key ?? null, outer:outer?.key ?? null};
+        const repeat = coreSlots.filter(slot => last?.[slot] === outfit[slot]).length;
+        const exact = recent.some(previous => coreSlots.every(slot => previous[slot] === outfit[slot]));
+        const similarTop = last && byKey.get(last.top)?.shape === top.shape;
+        const similarBottom = last && byKey.get(last.bottom)?.shape === bottom.shape;
+        const score = harmony(top, bottom, shoes) + random() * 1.5
+          - (count(top) * 1.25 + count(bottom) * 1.25 + count(shoes) * .75)
+          - Number(similarTop) * .45 - Number(similarBottom) * .4
+          + Number(Boolean(outer)) * 1.5;
+        candidates.push({outfit, repeat, exact, score});
+      }
+    }
+  }
+
+  candidates.sort((a, b) => a.repeat - b.repeat || Number(a.exact) - Number(b.exact) || b.score - a.score);
+  const best = candidates[0];
+  return candidates.filter(candidate => candidate.repeat === best?.repeat && candidate.exact === best.exact)
+    .slice(0, 5).map(candidate => candidate.outfit);
 }
 
-async function callOpenRouter(settings, key, fetcher, {model, structured, tokenLimit}) {
-  const inventory = catalog.map(({key, name, color, slot, shape}) => ({key, name, color, slot, shape}));
+export async function aiOutfit(candidates, occasion, key, fetcher = fetch) {
+  const describe = item => item ? item.name + ' / ' + item.color : null;
+  const looks = candidates.map((outfit, index) => ({
+    look: index + 1,
+    ...Object.fromEntries(slots.map(slot => [slot, describe(byKey.get(outfit[slot]))])),
+  }));
   const response = await fetcher('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: {Authorization:'Bearer ' + key, 'Content-Type':'application/json'},
-    signal: AbortSignal.timeout(24000),
-    body: JSON.stringify({
-      model,
-      temperature: .6,
-      max_tokens: tokenLimit,
+    method:'POST',
+    headers:{Authorization:'Bearer ' + key, 'Content-Type':'application/json'},
+    signal:AbortSignal.timeout(5500),
+    body:JSON.stringify({
+      model:process.env.OPENROUTER_MODEL || 'nvidia/nemotron-3.5-lightning:free',
+      temperature:.25,
+      max_tokens:48,
       reasoning:{enabled:false},
-      ...(structured ? {response_format:{type:'json_schema', json_schema:{name:'wardrobe_outfit', strict:true, schema:outfitSchema(settings)}}} : {}),
-      messages: [
-        {role:'system', content:[
-          'Style the supplied wardrobe in Japanese-inspired minimalist smart casual: quiet color, relaxed proportions, clean lines and natural texture. Use two or three coordinated colors (white, off-white, beige, navy, gray or black); allow one subtle accent such as the JWA collar. Balance one relaxed silhouette with a clean collar or tailored line. Avoid piling on accents.',
-          'For Smart casual and Work prefer a linen collar or polo, straight or pleated trousers, and the LF54 loafers with dark ribbed socks. Clean white AF1s with light socks work for relaxed smart casual, casual shorts or denim. For the default hot, humid weather prefer short sleeves and roomier bottoms. Keep outer null in Warm. Mild or Cool can use one outer layer. Do not use shorts for Smart casual or Work.',
-          'Return only one JSON object with top, bottom, socks and shoes as exact inventory keys; outer as an exact key or null. Use one item from each required slot. Vary the last outfit when possible.',
-        ].join('\n')},
-        {role:'user', content:JSON.stringify({inventory, homeClimate, occasion:settings.occasion, climate:settings.climate, recent:settings.recent})},
+      messages:[
+        {role:'system', content:'Choose one of the supplied outfits for a person with an already curated Japanese-minimal wardrobe in Saigon. Look for a purposeful color relationship, clean proportions, and a relaxed overall look. For Work this is a casual tech office: jeans, tees, sneakers, loafers and slides are welcome; no shorts. Weekend can be equally relaxed. A light open layer can be useful indoors. Respect the rotation: the shortlist already balances novelty and availability. Return only the chosen look number. Do not swap pieces or explain.'},
+        {role:'user', content:JSON.stringify({occasion, looks})},
       ],
     }),
   });
   if (!response.ok) throw Object.assign(new Error('OpenRouter response'), {status:response.status});
   const result = await response.json();
-  if (result.error) throw Object.assign(new Error('OpenRouter provider error'), {status:result.error.code});
-  const content = result.choices?.[0]?.message?.content;
-  if (typeof content !== 'string') throw new Error('OpenRouter did not return an outfit.');
-  const start = content.indexOf('{');
-  const end = content.lastIndexOf('}');
-  if (start < 0 || end <= start) throw new Error('OpenRouter returned an invalid outfit.');
-  const outfit = validateOutfit(JSON.parse(content.slice(start, end + 1)), settings);
-  if (!outfit) throw new Error('OpenRouter returned an invalid outfit.');
+  const content = result.choices?.[0]?.message?.content?.trim();
+  const outfit = /^[1-5]$/.test(content) ? candidates[Number(content) - 1] : null;
+  if (!outfit) throw new Error('OpenRouter returned an invalid look number.');
   return outfit;
-}
-
-export async function aiOutfit(settings, key, fetcher = fetch) {
-  const model = process.env.OPENROUTER_MODEL || structuredModel;
-  try {
-    return await callOpenRouter(settings, key, fetcher, {
-      model, structured:model !== fastModel, tokenLimit:440,
-    });
-  } catch (error) {
-    if ([401, 402, 403].includes(error.status)) throw error;
-    return callOpenRouter(settings, key, fetcher, {
-      model:model === fastModel ? structuredModel : fastModel, structured:model === fastModel, tokenLimit:750,
-    });
-  }
 }

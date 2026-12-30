@@ -221,6 +221,8 @@ function atlasCrop(image, key) {
 }
 
 export function isIllustrated(item, angle) {
+  if (item.key === '470542-68') return true;
+  if (item.key === 'yassia-spaceship') return angle !== 'side';
   if (item.slot === 'shoes') return angle === 'front' || item.key === 'be-classy-lf54' && angle === 'back';
   if (galleryOrder.includes(item.key)) return true;
   if (angle === 'front') return item.key === '486483-00';
@@ -228,6 +230,18 @@ export function isIllustrated(item, angle) {
 }
 
 async function loadFrame(item, angle) {
+  if (item.key === 'yassia-spaceship' && angle === 'side') {
+    const image = await load(item.referencePath);
+    return extract(image, completeCrop(image));
+  }
+  if (item.key === '470542-68' || item.key === 'yassia-spaceship') {
+    const jeans = item.key === '470542-68';
+    const image = await load('./assets/flat/jeans-slides-views.png');
+    const width = Math.floor(image.naturalWidth / 3);
+    const height = Math.floor(image.naturalHeight / 2);
+    const column = jeans ? ['front', 'side', 'back'].indexOf(angle) : Number(angle === 'back');
+    return extract(image, {x:column * width, y:jeans ? 0 : height, width, height}, undefined, undefined, 0, !jeans);
+  }
   if (item.slot === 'shoes') {
     const generated = isIllustrated(item, angle);
     const extension = generated ? '.png' : '.jpg';
